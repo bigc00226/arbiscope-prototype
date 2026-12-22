@@ -1,0 +1,29 @@
+{
+  "chains": [
+    "arbitrum",
+    "base"
+  ],
+  "venues": [
+    "uniswap_v3",
+    "pancakeswap_v3",
+    "sushiswap_v3",
+    "camelot_v3",
+    "aerodrome_slipstream",
+    "aerodrome_v2"
+  ],
+  "strategies": {
+    "dex_dex": true,
+    "cex_dex": true
+  },
+  "lot_jpy": 150000,
+  "min_net_profit_jpy": 30,
+  "max_slippage_bps": 30,
+  "max_price_impact_bps": 40,
+  "daily_loss_limit_jpy": 3000,
+  "max_consecutive_reverts": 5,
+  "max_executions_per_scan": 2,
+  "use_flashloan": true,
+  "cex_taker_fee_bps": 10,
+  "cex_rebalance_bps": 5,
+  "mode": "live"
+}

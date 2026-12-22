@@ -1,0 +1,7 @@
+data/
+tests/
+__pycache__/
+*.pyc
+bot.py
+dev_server.py
+config.json

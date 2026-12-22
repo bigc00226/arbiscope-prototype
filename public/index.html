@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArbiScope — DEXアービトラージ プロトタイプ</title>
+  <meta name="description" content="Arbitrum / Base のDEX価格をオンチェーンで見積もり、手数料・ガス控除後の純利益で判定するアービトラージBotのプロトタイプ（ペーパートレード）">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f8bff'/%3E%3Cstop offset='1' stop-color='%232fcf8e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <div class="brand-name">ArbiScope</div>
+        <div class="brand-sub">Prototype v0.1 · Paper</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <a href="#dashboard" data-page="dashboard">ダッシュボード</a>
+      <a href="#monitor" data-page="monitor">価格差モニター</a>
+      <a href="#trades" data-page="trades">約定履歴</a>
+      <a href="#risk" data-page="risk">リスク管理</a>
+      <a href="#settings" data-page="settings">戦略設定</a>
+      <a href="#architecture" data-page="architecture">システム構成</a>
+    </nav>
+    <div class="side-card">
+      <div class="label">運用モード</div>
+      <div class="val" id="side-mode">ペーパートレード</div>
+      <div class="hint">実際の資金・秘密鍵は一切使用しません。価格・ガス・板情報は実データです。</div>
+      <div class="label">1回あたりロット</div>
+      <div class="val mono" id="side-lot">—</div>
+      <div class="label">USD/JPY</div>
+      <div class="val mono" id="side-fx">—</div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div><h1 id="page-title">ダッシュボード</h1><span class="sub" id="page-sub"></span></div>
+      <div class="top-right">
+        <span id="status-pill" class="pill idle">接続中…</span>
+        <span id="mode-pill" class="pill info noicon">ペーパートレード</span>
+        <span id="chain-chips"></span>
+        <span id="clock" class="chip mono">--:--:-- JST</span>
+      </div>
+    </header>
+    <div id="banners"></div>
+
+    <div class="content">
+      <section class="page" id="page-dashboard"></section>
+      <section class="page" id="page-monitor"></section>
+      <section class="page" id="page-trades"></section>
+      <section class="page" id="page-risk"></section>
+      <section class="page" id="page-settings"></section>
+      <section class="page" id="page-architecture"></section>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+<noscript><p style="padding:24px">このページの表示にはJavaScriptが必要です。</p></noscript>
+<script src="app.js"></script>
+</body>
+</html>
