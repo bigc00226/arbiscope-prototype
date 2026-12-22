@@ -103,6 +103,7 @@ const stratLabel = (s) => (s === 'dex_dex' ? 'DEX⇄DEX' : 'CEX⇄DEX');
 const stratTag = (s) => `<span class="tag ${s === 'dex_dex' ? 's-dex' : 's-cex'}">${stratLabel(s)}</span>`;
 const chainTag = (c) => `<span class="tag ${esc(c)}">${esc(chainLabel(c))}</span>`;
 const cls = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+const isMobile = () => window.matchMedia('(max-width: 860px)').matches;
 
 function yen(v, sign = false) {
   if (v == null || !isFinite(v)) return '—';
@@ -478,13 +479,13 @@ function renderReasons() {
 function renderNearMiss() {
   const rows = bestRoutes(5);
   if (!rows.length) return '<div class="empty">スキャン待ち…</div>';
-  return `<div class="table-wrap"><table><thead><tr><th>ペア</th><th>戦略</th><th>ルート（買い → 売り）</th><th class="num">価格差</th><th class="num">手数料+インパクト</th><th class="num">ガス</th><th class="num">純利益</th><th>判定</th></tr></thead><tbody>
+  return `<div class="table-wrap"><table class="rt near"><thead><tr><th>ペア</th><th>戦略</th><th>ルート（買い → 売り）</th><th class="num">価格差</th><th class="num">手数料+インパクト</th><th class="num">ガス</th><th class="num">純利益</th><th>判定</th></tr></thead><tbody>
     ${rows.map(({ p, r }) => `<tr class="clickable" data-goto="${esc(routeKey(p.chain, p.pair, r.strategy))}">
-      <td><span class="pair-name">${esc(p.pair)}</span> ${chainTag(p.chain)}</td><td>${stratTag(r.strategy)}</td>
-      <td>${esc(r.buy.label)} → ${esc(r.sell.label)}</td>
-      <td class="num mono">${bps(r.gross_spread_bps)}</td><td class="num mono">${bps(r.lp_fee_bps + r.impact_bps)}</td>
-      <td class="num mono">${yen(r.gas_usd * fxRate())}</td><td class="num mono ${cls(r.net_jpy)}">${yen(r.net_jpy, true)}</td>
-      <td>${decisionChip(r)}</td></tr>`).join('')}</tbody></table></div>`;
+      <td class="c-pair"><span class="pair-name">${esc(p.pair)}</span> ${chainTag(p.chain)}</td><td class="c-strat">${stratTag(r.strategy)}</td>
+      <td class="c-route">${esc(r.buy.label)} → ${esc(r.sell.label)}</td>
+      <td class="num mono c-gross" data-label="価格差">${bps(r.gross_spread_bps)}</td><td class="num mono c-fee" data-label="手数料+影響">${bps(r.lp_fee_bps + r.impact_bps)}</td>
+      <td class="num mono c-gas" data-label="ガス">${yen(r.gas_usd * fxRate())}</td><td class="num mono c-net ${cls(r.net_jpy)}">${yen(r.net_jpy, true)}</td>
+      <td class="c-judge">${decisionChip(r)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function decisionChip(r, withReason = true) {
@@ -500,9 +501,9 @@ function statusChip(t) {
 function renderTradeTable(rows, compact) {
   if (!rows.length) return '<div class="empty">約定はまだありません。</div>';
   if (compact) {
-    return `<div class="table-wrap"><table><thead><tr><th>時刻</th><th>ペア</th><th>ルート</th><th class="num">純損益</th><th>状態</th></tr></thead><tbody>
-      ${rows.map((t) => `<tr title="${esc(t.reason)}"><td class="mono">${tJST(t.ts)}</td><td><span class="pair-name">${esc(t.pair)}</span> ${chainTag(t.chain)}</td>
-      <td class="reason" style="color:#c3cce0">${esc(t.route)}</td><td class="num mono ${cls(t.net_jpy)}">${yen(t.net_jpy, true)}</td><td>${statusChip(t)}</td></tr>`).join('')}
+    return `<div class="table-wrap"><table class="rt recent"><thead><tr><th>時刻</th><th>ペア</th><th>ルート</th><th class="num">純損益</th><th>状態</th></tr></thead><tbody>
+      ${rows.map((t) => `<tr title="${esc(t.reason)}"><td class="mono c-time">${tJST(t.ts)}</td><td class="c-pair"><span class="pair-name">${esc(t.pair)}</span> ${chainTag(t.chain)}</td>
+      <td class="reason c-route" style="color:#c3cce0">${esc(t.route)}</td><td class="num mono c-net ${cls(t.net_jpy)}">${yen(t.net_jpy, true)}</td><td class="c-status">${statusChip(t)}</td></tr>`).join('')}
       </tbody></table></div>`;
   }
   return '';
@@ -531,7 +532,8 @@ function renderMonitor() {
   const L = App.last;
   if (!L) { el.innerHTML = '<div class="card"><div class="empty">最初のスキャンを待っています…</div></div>'; return; }
   const rows = monitorRows();
-  if (!App.selected || !rows.find((x) => x.key === App.selected)) App.selected = rows[0] ? rows[0].key : null;
+  const mobile = isMobile();
+  if (!rows.find((x) => x.key === App.selected)) App.selected = mobile ? null : (rows[0] ? rows[0].key : null);
   const sel = rows.find((x) => x.key === App.selected);
   const f = App.filters;
   const flagged = rows.filter((x) => x.r.decision !== 'skip').length;
@@ -546,29 +548,30 @@ function renderMonitor() {
       <div class="card kpi"><div class="label">検知・実行対象</div><div class="value ${flagged ? 'pos' : ''}">${flagged}</div><div class="foot">表示中 ${rows.length}行のうち</div></div>
       <div class="card kpi"><div class="label">スキャン所要</div><div class="value">${tm.total_ms.toLocaleString()}<span class="muted" style="font-size:14px"> ms</span></div><div class="foot">見積もり ${tm.quotes_ms}ms・板 ${tm.market_ms}ms</div></div>
     </div>
-    <div id="mon-detail">${renderMonitorDetail(sel)}</div>
+    <div id="mon-detail">${mobile ? '' : renderMonitorDetail(sel)}</div>
     <div class="toolbar">
       <div class="seg">
         ${[['all', 'すべて'], ...CHAINS].map(([k, l]) => `<button class="btn ${f.monChain === k ? 'on' : ''}" data-f="monChain" data-v="${k}">${l}</button>`).join('')}
         <span style="width:8px"></span>
         ${[['all', '全戦略'], ['dex_dex', 'DEX⇄DEX'], ['cex_dex', 'CEX⇄DEX']].map(([k, l]) => `<button class="btn ${f.monStrat === k ? 'on' : ''}" data-f="monStrat" data-v="${k}">${l}</button>`).join('')}
       </div>
-      <div class="seg"><span class="chip">ロット ${yen(App.settings.lot_jpy)}</span><span class="chip">最小純利益 ${yen(App.settings.min_net_profit_jpy)}</span><span class="chip">更新間隔 ${App.settings.interval_sec}秒</span></div>
+      <div class="seg info"><span class="chip">ロット ${yen(App.settings.lot_jpy)}</span><span class="chip">最小純利益 ${yen(App.settings.min_net_profit_jpy)}</span><span class="chip">更新間隔 ${App.settings.interval_sec}秒</span></div>
     </div>
-    <div class="card">
-      <div class="table-wrap"><table class="mon"><thead><tr>
+    <div class="reason mobile-only">各行をタップすると、損益の内訳とプールごとの価格を表示します（ロット ${yen(App.settings.lot_jpy)}・最小純利益 ${yen(App.settings.min_net_profit_jpy)}）</div>
+    <div class="card list-card">
+      <div class="table-wrap"><table class="mon rt"><thead><tr>
         <th>ペア</th><th>ルート（安く買って → 高く売る）</th>
         <th class="num" title="手数料を払う前の、両プール間の価格差">価格差</th>
         <th class="num" title="DEX手数料＋価格インパクト（往復）">手数料+影響</th>
         <th class="num">ガス</th><th class="num">純利益</th><th>判定</th></tr></thead><tbody>
         ${rows.map(({ p, r, key }) => `<tr class="clickable ${key === App.selected ? 'selected' : ''}" data-sel="${esc(key)}">
-          <td><div class="pair-name">${esc(p.pair)}</div><div class="tags">${chainTag(p.chain)}${stratTag(r.strategy)}</div></td>
-          <td class="route">${leg('buy', r.buy)}${leg('sell', r.sell)}</td>
-          <td class="num mono ${r.gross_spread_bps > 0 ? '' : 'muted'}">${bps(r.gross_spread_bps)}</td>
-          <td class="num mono muted">${bps(r.lp_fee_bps + r.impact_bps)}</td>
-          <td class="num mono">${yen(r.gas_usd * fxRate())}</td>
-          <td class="num mono ${cls(r.net_jpy)}"><b>${yen(r.net_jpy, true)}</b></td>
-          <td class="judge">${decisionChip(r)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">該当する行がありません</div></td></tr>'}
+          <td class="c-pair"><div class="pair-name">${esc(p.pair)}</div><div class="tags">${chainTag(p.chain)}${stratTag(r.strategy)}</div></td>
+          <td class="route c-route">${leg('buy', r.buy)}${leg('sell', r.sell)}</td>
+          <td class="num mono c-gross ${r.gross_spread_bps > 0 ? '' : 'muted'}" data-label="価格差">${bps(r.gross_spread_bps)}</td>
+          <td class="num mono muted c-fee" data-label="手数料+影響">${bps(r.lp_fee_bps + r.impact_bps)}</td>
+          <td class="num mono c-gas" data-label="ガス">${yen(r.gas_usd * fxRate())}</td>
+          <td class="num mono c-net ${cls(r.net_jpy)}"><b>${yen(r.net_jpy, true)}</b></td>
+          <td class="judge c-judge">${decisionChip(r)}</td></tr>${mobile && key === App.selected ? `<tr class="detail-row"><td colspan="7">${renderMonitorDetail(sel)}</td></tr>` : ''}`).join('') || '<tr><td colspan="7"><div class="empty">該当する行がありません</div></td></tr>'}
       </tbody></table></div>
     </div>`;
   if (sel) {
@@ -635,9 +638,9 @@ function renderMonitorDetail(sel) {
       <div class="ladder-axis"><span>−${R.toFixed(0)}bps</span><span>中値 ${px(mid)}</span><span>+${R.toFixed(0)}bps</span></div></div>`;
   }
 
-  const poolRows = p.pools.map((q) => `<tr><td>${esc(q.label)}</td><td class="num mono">${px(q.buy_px)}</td><td class="num mono">${px(q.sell_px)}</td>
-    <td class="num mono">${q.fee_bps != null ? q.fee_bps.toFixed(q.fee_bps < 1 ? 2 : 1) : '—'}</td><td class="num mono">${q.impact_bps != null ? q.impact_bps.toFixed(1) : '—'}</td>
-    <td class="num mono">${q.gas ? q.gas.toLocaleString() : '—'}</td></tr>`).join('');
+  const poolRows = p.pools.map((q) => `<tr><td class="c-label">${esc(q.label)}</td><td class="num mono c-buy" data-label="買える価格">${px(q.buy_px)}</td><td class="num mono c-sell" data-label="売れる価格">${px(q.sell_px)}</td>
+    <td class="num mono c-fee" data-label="手数料bps">${q.fee_bps != null ? q.fee_bps.toFixed(q.fee_bps < 1 ? 2 : 1) : '—'}</td><td class="num mono c-imp" data-label="推定インパクトbps">${q.impact_bps != null ? q.impact_bps.toFixed(1) : '—'}</td>
+    <td class="num mono c-gasu" data-label="スワップgas">${q.gas ? q.gas.toLocaleString() : '—'}</td></tr>`).join('');
 
   return `<div class="card">
     <div class="detail-head">
@@ -654,7 +657,7 @@ function renderMonitorDetail(sel) {
       <div><div class="sub-h">このルートの純利益の推移（表示開始から）</div><div id="hist-chart"></div></div>
     </div>
     <details class="pools"><summary>プール別の見積もり（${p.pools.length}プール）</summary>
-      <div class="table-wrap"><table><thead><tr><th>プール</th><th class="num">買える価格</th><th class="num">売れる価格</th><th class="num">手数料bps</th><th class="num">推定インパクトbps</th><th class="num">スワップgas</th></tr></thead><tbody>${poolRows}</tbody></table></div>
+      <div class="table-wrap"><table class="rt pooltbl"><thead><tr><th>プール</th><th class="num">買える価格</th><th class="num">売れる価格</th><th class="num">手数料bps</th><th class="num">推定インパクトbps</th><th class="num">スワップgas</th></tr></thead><tbody>${poolRows}</tbody></table></div>
     </details>
   </div>`;
 }
@@ -705,21 +708,21 @@ function renderTrades() {
         ${seg('trData', [['all', '全データ'], ['real', '実データ'], ['sim', '模擬']])}</div>
       <div class="seg"><button class="btn" data-act="csv">CSV出力</button><button class="btn danger" data-act="clear-ledger">履歴を消去</button></div>
     </div>
-    <div class="card">
-      ${rows.length ? `<div class="table-wrap"><table><thead><tr><th>時刻</th><th>ペア</th><th>戦略</th><th>ルート</th><th class="num">ロット</th><th class="num">見込み</th><th class="num">ガス</th><th class="num">スリッページ</th><th class="num">検知→約定</th><th class="num">純損益</th><th>状態</th><th>ブロック</th></tr></thead><tbody>
+    <div class="card ${rows.length ? 'list-card' : ''}">
+      ${rows.length ? `<div class="table-wrap"><table class="rt trades"><thead><tr><th>時刻</th><th>ペア</th><th>戦略</th><th>ルート</th><th class="num">ロット</th><th class="num">見込み</th><th class="num">ガス</th><th class="num">スリッページ</th><th class="num">検知→約定</th><th class="num">純損益</th><th>状態</th><th>ブロック</th></tr></thead><tbody>
         ${rows.slice(0, 300).map((t) => `<tr>
-          <td class="mono">${tJST(t.ts, f.trPeriod !== 'today')}</td>
-          <td><div class="pair-name">${esc(t.pair)}</div>${chainTag(t.chain)}</td>
-          <td>${stratTag(t.strategy)}</td>
-          <td style="max-width:260px">${esc(t.route)}<div class="reason">${esc(t.reason)}</div></td>
-          <td class="num mono">${yen(t.lot_usd * (t.fx || fxRate()))}</td>
-          <td class="num mono ${cls(t.expected_net_usd)}">${yen(t.expected_net_usd * (t.fx || fxRate()), true)}</td>
-          <td class="num mono">${yen(-t.gas_usd * (t.fx || fxRate()))}</td>
-          <td class="num mono">${t.status === 'revert' ? '—' : bps(t.slippage_bps)}</td>
-          <td class="num mono">${t.latency_ms}ms</td>
-          <td class="num mono ${cls(t.net_jpy)}">${yen(t.net_jpy, true)}</td>
-          <td>${statusChip(t)}</td>
-          <td class="mono dim">${t.block ? `#${t.block}` : '—'}</td></tr>`).join('')}
+          <td class="mono c-time">${tJST(t.ts, f.trPeriod !== 'today')}</td>
+          <td class="c-pair"><div class="pair-name">${esc(t.pair)}</div>${chainTag(t.chain)}</td>
+          <td class="c-strat">${stratTag(t.strategy)}</td>
+          <td class="c-route">${esc(t.route)}<div class="reason">${esc(t.reason)}</div></td>
+          <td class="num mono c-lot" data-label="ロット">${yen(t.lot_usd * (t.fx || fxRate()))}</td>
+          <td class="num mono c-exp ${cls(t.expected_net_usd)}" data-label="見込み">${yen(t.expected_net_usd * (t.fx || fxRate()), true)}</td>
+          <td class="num mono c-gas" data-label="ガス">${yen(-t.gas_usd * (t.fx || fxRate()))}</td>
+          <td class="num mono c-slip" data-label="スリッページ">${t.status === 'revert' ? '—' : bps(t.slippage_bps)}</td>
+          <td class="num mono c-lat" data-label="検知→約定">${t.latency_ms}ms</td>
+          <td class="num mono c-net ${cls(t.net_jpy)}">${yen(t.net_jpy, true)}</td>
+          <td class="c-status">${statusChip(t)}</td>
+          <td class="mono dim c-block" data-label="ブロック">${t.block ? `#${t.block}` : '—'}</td></tr>`).join('')}
         </tbody></table></div>${rows.length > 300 ? `<div class="reason" style="margin-top:10px">最新300件を表示しています（CSVには全${rows.length}件が含まれます）</div>` : ''}`
       : `<div class="empty">条件に一致する約定はありません。${mode() === 'live' ? '<br>現在の市場で実行条件を満たす機会が出ると、ここに記録されます。' : ''}</div>`}
     </div>`;
@@ -791,8 +794,8 @@ function renderRisk() {
 
   el.innerHTML = `
     <div class="split-3">
-      <div class="card"><div class="card-head"><h3>接続状態</h3><span class="note">レイテンシ・成功／失敗回数</span></div>${conn}</div>
-      <div class="grid">
+      <div class="card risk-conn"><div class="card-head"><h3>接続状態</h3><span class="note">レイテンシ・成功／失敗回数</span></div>${conn}</div>
+      <div class="grid risk-mid">
         <div class="card"><div class="card-head"><h3>リスク上限と現在値</h3><span class="note">${mode() === 'scenario' ? '検証モード' : '通常モード'} ・ 毎日0時（JST）にリセット</span></div>
           <div class="stack">
             <div><div class="row-between" style="margin-bottom:6px"><span>本日の損失（上限 ${yen(s.daily_loss_limit_jpy)}）</span><span class="mono ${lossJ > 0 ? 'neg' : 'muted'}">${yen(-lossJ)}（${lossPct.toFixed(0)}%）</span></div>
@@ -808,14 +811,14 @@ function renderRisk() {
         <div class="card"><div class="card-head"><h3>安全設計</h3><span class="note">資金を守る仕組み</span></div>
           <div class="safety">${safety.map(([t, d, k, l]) => `<div class="safety-row"><div><div class="t">${esc(t)}</div><div class="d">${esc(d)}</div></div><span class="st ${k === 'proto' ? 'success' : 'skip'}">${esc(l)}</span></div>`).join('')}</div></div>
       </div>
-      <div class="grid">
+      <div class="grid risk-side">
         <div class="card"><div class="card-head"><h3>緊急停止</h3></div>
           ${st.halted
     ? `<button class="kill resume" data-act="resume">実行を再開する</button><div class="reason" style="margin-top:10px">停止理由：${esc(st.halt_reason || '')}${st.halted_at ? `（${tJST(st.halted_at, true)}）` : ''}<br>監視と判定は継続しています。</div>`
     : '<button class="kill" data-act="halt">全戦略を今すぐ停止</button><div class="reason" style="margin-top:10px">押すと次のスキャンから新規の実行を止めます（監視は継続）。日次損失上限・連続Revertでも自動で停止します。</div>'}
         </div>
         <div class="card"><div class="card-head"><h3>アラート履歴</h3><button class="btn small" data-act="clear-alerts">クリア</button></div>
-          ${App.alerts.length ? App.alerts.slice(0, 40).map((a) => `<div class="alert-row"><span class="t">${tJST(a.ts).slice(0, 5)}</span><span>${esc(a.message)}</span><span class="lv ${esc(a.level)}">${{ critical: '重要', warn: '警告', info: '情報', ok: '正常' }[a.level] || esc(a.level)}</span></div>`).join('') : '<div class="empty">アラートはありません</div>'}
+          <div class="alert-list">${App.alerts.length ? App.alerts.slice(0, 40).map((a) => `<div class="alert-row"><span class="t">${tJST(a.ts).slice(0, 5)}</span><span>${esc(a.message)}</span><span class="lv ${esc(a.level)}">${{ critical: '重要', warn: '警告', info: '情報', ok: '正常' }[a.level] || esc(a.level)}</span></div>`).join('') : '<div class="empty">アラートはありません</div>'}</div>
           <div class="reason" style="margin-top:10px">本番版では、重要なアラートと約定を Slack / Discord / Telegram に通知します（bot.py は Webhook 通知に対応済み）。</div>
         </div>
       </div>
@@ -868,15 +871,16 @@ function renderSettings() {
             ${field('cex_taker_fee_bps', 'CEXテイカー手数料', 'bps', 'Binance現物の標準は10bps（0.1%）。')}
             ${field('cex_rebalance_bps', '在庫移動コスト', 'bps', 'CEXとチェーン間で資金を移す費用の按分。')}
           </div></div>
-        <div class="form-sec"><h4>モード</h4>
+        <div class="form-sec last"><h4>モード</h4>
           <div class="toggle-row"><div><div class="t">検証モード（模擬の価格ショック）</div><div class="d">実データに大口注文のような価格変動を模擬的に加え、実行・Revert・自動停止の流れを確認します。損益は実績ではありません。</div></div>
             <label class="switch"><input type="checkbox" data-mode ${d.mode === 'scenario' ? 'checked' : ''}><span></span></label></div></div>
+        <div class="actions mobile-only"><button class="btn" data-act="discard">変更を破棄</button><button class="btn primary" data-act="save">保存して反映</button></div>
       </div>
       <div class="card">
         <div class="card-head"><h3>config.json</h3><span class="note">設定内容のプレビュー</span></div>
         <pre class="code" id="cfg-preview"></pre>
         <div class="reason" style="margin-top:10px">同じ設定ファイルで、24時間稼働用の Python ランナーも動きます：<span class="mono" style="color:#c3cce0">python bot.py --config config.json</span></div>
-        <div class="actions"><button class="btn" data-act="copy-cfg">コピー</button><button class="btn" data-act="reset-settings">初期値に戻す</button><button class="btn" data-act="discard">変更を破棄</button><button class="btn primary" data-act="save">保存して反映</button></div>
+        <div class="actions cfg-actions"><button class="btn" data-act="copy-cfg">コピー</button><button class="btn" data-act="reset-settings">初期値に戻す</button><button class="btn" data-act="discard">変更を破棄</button><button class="btn primary" data-act="save">保存して反映</button></div>
       </div>
     </div>`;
   updatePreview();
@@ -996,14 +1000,14 @@ function renderArchitecture() {
         </ul></div>
     </div>
     <div class="card"><div class="card-head"><h3>プロトタイプと本番版の違い</h3></div>
-      <div class="table-wrap"><table class="cmp"><thead><tr><th></th><th>このプロトタイプ</th><th>本番版</th></tr></thead><tbody>
-        <tr><td>実行</td><td>ペーパー執行（資金は動かない）</td><td>専用コントラクトでアトミック実行（フラッシュローン対応）</td></tr>
-        <tr><td>判定のタイミング</td><td>数秒ごとのスキャン（公開RPC）</td><td>新しいブロックごと（WebSocket・専用RPC／自前ノード）</td></tr>
-        <tr><td>稼働環境</td><td>Vercel（閲覧中のみスキャン）</td><td>東京リージョンのVPSで24時間常駐（Docker・自動再起動）</td></tr>
-        <tr><td>対象</td><td>2チェーン・6DEX・14ペア・53プール</td><td>ご希望に合わせて拡張（Ethereum・他L2、多段ルート、三角裁定 等）</td></tr>
-        <tr><td>状態・履歴</td><td>ブラウザに保存</td><td>データベースに保存、日次レポート</td></tr>
-        <tr><td>通知</td><td>画面のアラート</td><td>Slack / Discord / Telegram</td></tr>
-        <tr><td>鍵・資金</td><td>使用しない</td><td>専用ウォレット・最小限の資金・鍵はサーバー側で暗号化管理</td></tr>
+      <div class="table-wrap"><table class="cmp rt"><thead><tr><th></th><th>このプロトタイプ</th><th>本番版</th></tr></thead><tbody>
+        <tr><td class="c-k">実行</td><td class="c-proto" data-label="このプロトタイプ">ペーパー執行（資金は動かない）</td><td class="c-prod" data-label="本番版">専用コントラクトでアトミック実行（フラッシュローン対応）</td></tr>
+        <tr><td class="c-k">判定のタイミング</td><td class="c-proto" data-label="このプロトタイプ">数秒ごとのスキャン（公開RPC）</td><td class="c-prod" data-label="本番版">新しいブロックごと（WebSocket・専用RPC／自前ノード）</td></tr>
+        <tr><td class="c-k">稼働環境</td><td class="c-proto" data-label="このプロトタイプ">Vercel（閲覧中のみスキャン）</td><td class="c-prod" data-label="本番版">東京リージョンのVPSで24時間常駐（Docker・自動再起動）</td></tr>
+        <tr><td class="c-k">対象</td><td class="c-proto" data-label="このプロトタイプ">2チェーン・6DEX・14ペア・53プール</td><td class="c-prod" data-label="本番版">ご希望に合わせて拡張（Ethereum・他L2、多段ルート、三角裁定 等）</td></tr>
+        <tr><td class="c-k">状態・履歴</td><td class="c-proto" data-label="このプロトタイプ">ブラウザに保存</td><td class="c-prod" data-label="本番版">データベースに保存、日次レポート</td></tr>
+        <tr><td class="c-k">通知</td><td class="c-proto" data-label="このプロトタイプ">画面のアラート</td><td class="c-prod" data-label="本番版">Slack / Discord / Telegram</td></tr>
+        <tr><td class="c-k">鍵・資金</td><td class="c-proto" data-label="このプロトタイプ">使用しない</td><td class="c-prod" data-label="本番版">専用ウォレット・最小限の資金・鍵はサーバー側で暗号化管理</td></tr>
       </tbody></table></div></div>
     <div class="card"><div class="card-head"><h3>なぜ「見送り」が多いのか</h3></div>
       <ul class="clean">
@@ -1015,6 +1019,14 @@ function renderArchitecture() {
 }
 
 // ====================================================================== events
+// Phones: keep the opened monitor row on screen (below the sticky nav).
+function revealSelected(behavior) {
+  const row = $('#page-monitor tr.selected');
+  if (!row) return;
+  const top = row.getBoundingClientRect().top;
+  if (top < 64 || top > window.innerHeight - 140) window.scrollTo({ top: window.scrollY + top - 72, behavior });
+}
+
 function setPage(p) {
   if (!PAGES[p]) p = 'dashboard';
   if (App.page === 'settings' && p !== 'settings') App.draft = null;
@@ -1023,6 +1035,9 @@ function setPage(p) {
   if (p === 'settings') renderSettings();
   render();
   window.scrollTo({ top: 0 });
+  const act = $('#nav a.active');
+  if (act && isMobile()) act.scrollIntoView({ inline: 'center', block: 'nearest' });
+  if (App.revealSel) { App.revealSel = false; if (isMobile()) revealSelected('auto'); }
 }
 
 document.addEventListener('click', (e) => {
@@ -1030,13 +1045,14 @@ document.addEventListener('click', (e) => {
   if (!t) return;
   if (t.dataset.f) { App.filters[t.dataset.f] = t.dataset.v; render(); return; }
   if (t.dataset.sel) {
+    if (isMobile()) { App.selected = App.selected === t.dataset.sel ? null : t.dataset.sel; render(); revealSelected('smooth'); return; }
     App.selected = t.dataset.sel;
     render();
     const d = $('#mon-detail');
     if (d && d.getBoundingClientRect().top < 70) window.scrollTo({ top: window.scrollY + d.getBoundingClientRect().top - 90, behavior: 'smooth' });
     return;
   }
-  if (t.dataset.goto) { App.selected = t.dataset.goto; App.filters.monChain = 'all'; App.filters.monStrat = 'all'; location.hash = '#monitor'; return; }
+  if (t.dataset.goto) { App.selected = t.dataset.goto; App.revealSel = true; App.filters.monChain = 'all'; App.filters.monStrat = 'all'; location.hash = '#monitor'; return; }
   const act = t.dataset.act;
   if (act === 'halt') { App.pending = 'halt'; toast('緊急停止を送信しました', 'warn'); scanNow(); }
   else if (act === 'resume') { App.pending = 'resume'; toast('再開を送信しました', 'ok'); scanNow(); }
