@@ -75,6 +75,9 @@ vercel --prod   # 本番URLを発行
   プレビューURLは Vercel のログインが必要な場合があります
 
 うまく動かないとき：
+- `PYTHON_ENTRYPOINT_NOT_FOUND` が出る場合：Vercel が Framework Preset を「Python」と自動判定しています。
+  `vercel.json` の `"framework": null` でプリセットを「Other」に固定しているので、最新の `vercel.json` で再デプロイしてください
+  （ダッシュボードの Settings → Build and Deployment → Framework Preset を「Other」にしても同じです）
 - デプロイ時にリージョン指定でエラーになる場合は、`vercel.json` の `"regions"` の行を削除して再デプロイしてください
 - 画面上部に「スキャンに失敗しています」と出る場合は、Vercel の「Logs」で `/api/scan` のエラー内容を確認できます
 
